@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kişisel Gym Koçu</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="shortcut icon" href="icons/icon-192.png" />
+
+  <!-- Önce genel/masaüstü stil, ardından mobil ezme kuralları -->
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="mobile-style.css" />
+
+    <link rel="manifest" href="manifest.json" />
+    <meta name="theme-color" content="#2563eb" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+
+  <!-- Grafik kütüphanesi -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ÜST BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">GK</div>
+        <div>
+          <h1>Kişisel Gym Koçu</h1>
+          <p class="subtitle">Çevrimdışı set takibi, progresif yükleme ve gelişim grafiği</p>
+        </div>
+      </div>
+
+      <div class="backup-actions">
+        <button id="exportBtn" type="button" class="btn btn-outline">Yedek İndir</button>
+        <label class="btn btn-outline file-label" for="importInput">Yedek Yükle</label>
+        <input id="importInput" type="file" accept=".json" hidden />
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- ÜST 2'Lİ GRİD -->
+      <section class="top-grid">
+        <!-- SOL KART: Hareket + Set Girişi + Koç Notu + Dinlenme Sayacı -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Antrenman Kaydı</h2>
+            <button id="toggleAddExerciseBtn" type="button" class="btn btn-soft btn-sm">+ Hareket Ekle</button>
+            <button id="deleteExerciseBtn" type="button" class="btn btn-danger-soft btn-sm">Hareket Sil</button>
+          </div>
+
+          <!-- Açılır/Kapanır Yeni Hareket Ekleme Satırı -->
+          <div id="newExerciseBox" class="new-exercise-box hidden">
+            <input id="newExerciseInput" type="text" placeholder="Yeni hareket adı (örn. Hammer Curl)" />
+            <button id="addExerciseBtn" type="button" class="btn btn-primary btn-sm">Ekle</button>
+          </div>
+
+          <form id="logForm" class="form-stack">
+            <div class="field">
+              <label for="exerciseSelect">Hareket</label>
+              <select id="exerciseSelect"></select>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="weightInput">Ağırlık (kg)</label>
+                <input id="weightInput" type="number" step="0.5" min="0" placeholder="12.5" required />
+              </div>
+              <div class="field">
+                <label for="repsInput">Tekrar</label>
+                <input id="repsInput" type="number" min="1" placeholder="10" required />
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button id="submitBtn" type="submit" class="btn btn-primary flex-1">Kaydet</button>
+              <button id="cancelEditBtn" type="button" class="btn btn-outline hidden">İptal</button>
+            </div>
+          </form>
+
+          <!-- Koç Notu -->
+          <div id="coachTip" class="coach-tip">
+            Koç notu: İlk kaydını gir, başlangıç çizgin oluşsun.
+          </div>
+
+          <!-- Dinlenme Sayacı -->
+          <div class="timer-bar">
+            <div class="timer-info">
+              <span class="timer-label">Dinlenme Sayacı</span>
+              <strong id="timerDisplay">01:30</strong>
+            </div>
+            <div class="timer-controls">
+              <button type="button" class="btn btn-soft btn-sm" data-sec="60">60 sn</button>
+              <button type="button" class="btn btn-soft btn-sm" data-sec="90">90 sn</button>
+              <button type="button" class="btn btn-soft btn-sm" data-sec="120">120 sn</button>
+              <button id="stopTimerBtn" type="button" class="btn btn-outline btn-sm">Sıfırla</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SAĞ KART: Son Set Kayıtları Tablosu -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Son Set Kayıtları</h2>
+            <span id="recordCountBadge" class="badge">0 kayıt</span>
+          </div>
+
+          <div class="table-wrap">
+            <table class="records-table">
+              <thead>
+                <tr>
+                  <th>Tarih</th>
+                  <th>Hareket</th>
+                  <th>Set</th>
+                  <th class="text-right">İşlem</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+          </div>
+          <p id="emptyState" class="empty-state hidden">Bu hareket için henüz kayıt girilmedi.</p>
+        </div>
+      </section>
+
+      <!-- ALT TAM GENİŞLİK KART: Gelişim Grafiği -->
+      <section class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>Gelişim Grafiği</h2>
+            <p id="chartSubtitle" class="card-subtitle">Seçili hareketin tarih bazlı ağırlık (kg) değişimi</p>
+          </div>
+          <div id="prBadge" class="pr-badge hidden">PR: -- kg</div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="progressChart"></canvas>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js" defer></script>
+  <script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch((err) => {
+        console.warn("SW kaydı başarısız:", err);
+      });
+    });
+  }
+</script>
+</body>
+</html>
