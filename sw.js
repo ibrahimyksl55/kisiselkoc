@@ -1,5 +1,6 @@
-const CACHE_NAME = "gym-coach-v1";
+const CACHE_NAME = "gym-coach-v2";
 const ASSETS = [
+  "./db.js",
   "./",
   "./index.html",
   "./style.css",

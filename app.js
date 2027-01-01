@@ -6,6 +6,11 @@ let chartInstance = null;
 let timerInterval = null;
 let remainingSeconds = 90;
 
+let cache = {
+  exercises: [],
+  logs: []
+};
+
 const els = {
   exerciseSelect: document.getElementById("exerciseSelect"),
   toggleAddExerciseBtn: document.getElementById("toggleAddExerciseBtn"),
@@ -52,35 +57,54 @@ function safeWriteJson(key, value) {
     localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
-    alert("Tarayıcı hafızasına yazılamadı. Gizli sekme veya depolama iznini kontrol et.");
     return false;
   }
 }
 
 function getExercises() {
-  const saved = safeReadArray(EXERCISES_KEY);
   const unique = [];
+  cache.exercises.forEach((name) => {
+    const clean = String(name || "").trim();
+    if (clean && !unique.some((item) => normalizeName(item) === normalizeName(clean))) {
+      unique.push(clean);
+    }
+  });
+  return unique;
+}
 
-  saved.forEach((name) => {
+function saveExercises(list) {
+  const unique = [];
+  (Array.isArray(list) ? list : []).forEach((name) => {
     const clean = String(name || "").trim();
     if (clean && !unique.some((item) => normalizeName(item) === normalizeName(clean))) {
       unique.push(clean);
     }
   });
 
-  return unique;
-}
+  cache.exercises = unique;
+  safeWriteJson(EXERCISES_KEY, unique);
 
-function saveExercises(list) {
-  safeWriteJson(EXERCISES_KEY, list);
+  if (window.GymDB) {
+    window.GymDB.saveExercises(unique).catch((err) => {
+      console.error("IndexedDB hareket kayıt hatası:", err);
+    });
+  }
 }
 
 function getLogs() {
-  return safeReadArray(LOGS_KEY);
+  return Array.isArray(cache.logs) ? cache.logs : [];
 }
 
 function saveLogs(logs) {
-  safeWriteJson(LOGS_KEY, logs);
+  const list = Array.isArray(logs) ? logs : [];
+  cache.logs = list;
+  safeWriteJson(LOGS_KEY, list);
+
+  if (window.GymDB) {
+    window.GymDB.saveLogs(list).catch((err) => {
+      console.error("IndexedDB set kayıt hatası:", err);
+    });
+  }
 }
 
 // --- Arayüz Güncelleme ---
@@ -321,7 +345,7 @@ els.logForm.addEventListener("submit", (e) => {
   const reps = parseInt(els.repsInput.value, 10);
   if (isNaN(weight) || isNaN(reps) || reps < 1) return;
 
-  const logs = getLogs();
+  const logs = getLogs().slice();
 
   if (editingId !== null) {
     const idx = logs.findIndex((item) => item.id === editingId);
@@ -396,10 +420,12 @@ els.exportBtn.addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: "application/json"
   });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = "gym-coach-yedek.json";
   a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 els.importInput.addEventListener("change", (e) => {
@@ -447,5 +473,31 @@ els.importInput.addEventListener("change", (e) => {
 });
 
 // --- Başlat ---
-populateExerciseSelect();
-render();
+async function bootstrap() {
+  cache.exercises = safeReadArray(EXERCISES_KEY);
+  cache.logs = safeReadArray(LOGS_KEY);
+
+  if (window.GymDB) {
+    try {
+      await window.GymDB.initAndMigrate(LOGS_KEY, EXERCISES_KEY);
+      const [dbExercises, dbLogs] = await Promise.all([
+        window.GymDB.getExercises(),
+        window.GymDB.getLogs()
+      ]);
+
+      if (dbExercises.length > 0 || cache.exercises.length === 0) {
+        cache.exercises = dbExercises;
+      }
+      if (dbLogs.length > 0 || cache.logs.length === 0) {
+        cache.logs = dbLogs;
+      }
+    } catch (err) {
+      console.error("IndexedDB başlatma hatası:", err);
+    }
+  }
+
+  populateExerciseSelect();
+  render();
+}
+
+bootstrap();
